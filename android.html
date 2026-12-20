@@ -26,6 +26,8 @@ small{color:#64748b;line-height:1.45;display:block;margin-top:9px}
 .entry-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .entry-date{font-weight:750}.entry-net{font-weight:800;color:#15803d;white-space:nowrap}
 .entry-detail{font-size:13px;color:#64748b;margin-top:6px;line-height:1.5}
+.day-rating{display:inline-flex;align-items:center;gap:6px;margin-top:9px;padding:6px 9px;border-radius:9px;background:#f1f5f9;font-size:13px;font-weight:750;color:#334155}
+.day-rating.good{background:#dcfce7;color:#166534}.day-rating.mid{background:#fef3c7;color:#92400e}.day-rating.bad{background:#fee2e2;color:#991b1b}
 .entry button{font-size:12px;padding:8px 10px;margin-top:9px}
 .empty{padding:18px;text-align:center;color:#64748b;background:#f8fafc;border-radius:12px}
 @media(min-width:560px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.metric{font-size:19px}}
@@ -39,6 +41,12 @@ small{color:#64748b;line-height:1.45;display:block;margin-top:9px}
  <div class="card"><div class="metric-label">Заказов за месяц</div><div class="metric" id="monthOrders">0</div></div>
  <div class="card"><div class="metric-label">Расходы за месяц</div><div class="metric" id="monthExpenses">0 ₽</div></div>
  <div class="card"><div class="metric-label">Часов на сменах</div><div class="metric" id="monthHours">0 ч</div></div>
+</section>
+<section class="panel" id="dayRatingPanel">
+ <h2>📊 Оценка дня</h2>
+ <div id="todayRating" style="font-size:20px;font-weight:800">Пока нет данных за сегодня</div>
+ <div id="todayRatingText" style="font-size:13px;color:#64748b;line-height:1.5;margin-top:7px">После сохранения смены приложение оценит чистый доход, заработок за час и расходы.</div>
+ <small>Оценка ориентировочная и считается по введённым тобой данным. Она не показывает реальный спрос Яндекс Про.</small>
 </section>
 <section class="panel">
  <h2>🎯 Цель Яндекс Про</h2>
@@ -157,8 +165,30 @@ function hours(s){
  if(finish<=start && (!s.endDate||s.endDate===s.date))finish.setDate(finish.getDate()+1);
  return Math.max(0,(finish-start)/3600000);
 }
+function dayScore(s){
+ const h=hours(s), n=net(s), perHour=h>0?n/h:0, margin=Number(s.margin)||0, expenses=Number(s.expenses)||0;
+ let score=perHour>=700?10:perHour>=550?9:perHour>=450?8:perHour>=350?7:perHour>=250?6:perHour>=150?5:perHour>0?4:n===0?3:1;
+ if(margin>0 && expenses/margin>0.35)score=Math.max(1,score-1);
+ if(Number(s.orders)>=25 && h>=6 && perHour>=300)score=Math.min(10,score+1);
+ return {score,perHour,h,n,label:score>=9?'Отличный день':score>=7?'Хороший день':score>=5?'Средний день':'Слабый день',tone:score>=7?'good':score>=5?'mid':'bad'};
+}
+function renderTodayRating(){
+ const todayStr=localDate(new Date());
+ const todays=shifts.filter(s=>s.date===todayStr);
+ const el=$('todayRating'),detail=$('todayRatingText');
+ if(!todays.length){el.textContent='Пока нет данных за сегодня';el.className='';detail.textContent='После сохранения смены приложение оценит чистый доход, заработок за час и расходы.';return;}
+ const total={date:todayStr,orders:todays.reduce((a,s)=>a+(Number(s.orders)||0),0),margin:todays.reduce((a,s)=>a+(Number(s.margin)||0),0),expenses:todays.reduce((a,s)=>a+(Number(s.expenses)||0),0),extra:todays.reduce((a,s)=>a+(Number(s.extra)||0),0),startTime:'00:00',finishTime:'00:00'};
+ const h=todays.reduce((a,s)=>a+hours(s),0),n=net(total),perHour=h>0?n/h:0;
+ let score=perHour>=700?10:perHour>=550?9:perHour>=450?8:perHour>=350?7:perHour>=250?6:perHour>=150?5:perHour>0?4:n===0?3:1;
+ if(total.margin>0 && total.expenses/total.margin>0.35)score=Math.max(1,score-1);
+ if(total.orders>=25 && h>=6 && perHour>=300)score=Math.min(10,score+1);
+ const label=score>=9?'Отличный день':score>=7?'Хороший день':score>=5?'Средний день':'Слабый день';
+ el.textContent=score+'/10 · '+label;el.className='day-rating '+(score>=7?'good':score>=5?'mid':'bad');
+ detail.textContent='Чистыми: '+fmt(n)+' · Время: '+h.toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч · Чистыми в час: '+fmt(perHour)+'/ч · Заказов: '+total.orders+'.';
+}
 function resetForm(){editingId=null;$('shiftForm').reset();$('date').value=localDate(today);$('startTime').value='08:00';$('finishTime').value='20:00';$('formTitle').textContent='Добавить смену';$('saveBtn').textContent='Сохранить смену'}
 function render(){
+ renderTodayRating();
  const month=$('filterMonth').value;
  const all=shifts.filter(s=>!month||s.date.startsWith(month));
  $('monthNet').textContent=fmt(all.reduce((a,s)=>a+net(s),0));
@@ -190,6 +220,7 @@ function render(){
   dt.textContent=s.date.split('-').reverse().join('.')+(s.endDate&&s.endDate!==s.date?' — '+s.endDate.split('-').reverse().join('.'):'')+' · '+startLabel+'–'+finishLabel+' ('+hours(s).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч)';left.appendChild(dt);
   const netEl=document.createElement('div');netEl.className='entry-net';netEl.textContent=fmt(net(s));top.append(left,netEl);div.appendChild(top);
   const detail=document.createElement('div');detail.className='entry-detail';detail.textContent=`Заказов: ${s.orders||0} · Маржа: ${fmt(s.margin)} · Расходы: ${fmt(s.expenses)} · Доп. заказы: ${fmt(s.extra)}${s.note?' · '+s.note:''}`;div.appendChild(detail);
+  const rating=dayScore(s);const ratingEl=document.createElement('div');ratingEl.className='day-rating '+rating.tone;ratingEl.textContent='Оценка дня: '+rating.score+'/10 · '+rating.label+' · '+fmt(rating.perHour)+'/ч';div.appendChild(ratingEl);
   const edit=document.createElement('button');edit.className='secondary';edit.textContent='Изменить смену';edit.onclick=()=>editShift(s.id);
   const quick=document.createElement('button');quick.className='secondary';quick.textContent='Изменить количество заказов';quick.style.marginLeft='6px';quick.onclick=()=>{
    const value=prompt('Укажи новое общее количество заказов за эту смену:',String(Number(s.orders)||0));
