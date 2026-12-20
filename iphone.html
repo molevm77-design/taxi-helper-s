@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Такси Доход">
+<meta name="theme-color" content="#172033">
+<title>Такси — учёт заработка</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f3f5f9}
+*{box-sizing:border-box}body{margin:0;padding:16px;max-width:760px;margin-inline:auto}
+header{padding:18px;border-radius:20px;background:#172033;color:#fff;margin-bottom:14px}
+h1{font-size:23px;margin:0 0 5px}header p{margin:0;color:#cbd5e1;font-size:14px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.card,.panel{background:#fff;border:1px solid #e2e8f0;border-radius:16px;padding:14px;box-shadow:0 2px 8px #17203308}
+.metric-label{font-size:12px;color:#64748b;margin-bottom:7px}.metric{font-size:22px;font-weight:750;overflow-wrap:anywhere}
+.panel{margin-bottom:14px}.panel h2{font-size:17px;margin:0 0 13px}
+form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.field{display:flex;flex-direction:column;gap:5px}.field.full{grid-column:1/-1}
+label{font-size:12px;font-weight:650;color:#475569}
+input,select,textarea{width:100%;border:1px solid #cbd5e1;border-radius:10px;padding:11px;font:inherit;font-size:15px;background:#fff;color:#172033;min-width:0}
+button{border:0;border-radius:11px;padding:12px 14px;font:inherit;font-weight:700;cursor:pointer}
+.primary{background:#2563eb;color:#fff}.secondary{background:#e8eef8;color:#1e293b}.danger{background:#fee2e2;color:#991b1b}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1}
+small{color:#64748b;line-height:1.45;display:block;margin-top:9px}
+.history-head{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.entry{border:1px solid #e2e8f0;border-radius:13px;padding:12px;margin-top:9px}
+.entry-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.entry-date{font-weight:750}.entry-net{font-weight:800;color:#15803d;white-space:nowrap}
+.entry-detail{font-size:13px;color:#64748b;margin-top:6px;line-height:1.5}
+.entry button{font-size:12px;padding:8px 10px;margin-top:9px}
+.empty{padding:18px;text-align:center;color:#64748b;background:#f8fafc;border-radius:12px}
+@media(min-width:560px){.cards{grid-template-columns:repeat(4,minmax(0,1fr))}.metric{font-size:19px}}
+
+/* iPhone-friendly layout */
+html{ -webkit-text-size-adjust:100%; }
+body{padding: max(12px, env(safe-area-inset-top)) 12px max(20px, env(safe-area-inset-bottom)); width:100%;}
+input,select,textarea,button{touch-action:manipulation;-webkit-appearance:none;}
+input,select,textarea{min-height:46px;font-size:16px;}
+button{min-height:44px;}
+@media(max-width:420px){
+ body{padding-left:10px;padding-right:10px}
+ header{padding:16px;border-radius:16px}
+ h1{font-size:21px}
+ .cards{gap:8px}
+ .card,.panel{padding:11px;border-radius:13px}
+ .metric{font-size:20px}
+ .metric-label{font-size:11px}
+ form{gap:9px}
+ .actions{gap:7px}
+ .actions button{min-width:100%;}
+ .entry-top{flex-wrap:wrap}
+}
+</style>
+</head>
+<body>
+<header><h1>🚕 Заработок в такси</h1><p>Учёт смен, расходов и чистого дохода</p></header>
+<section class="cards">
+ <div class="card"><div class="metric-label">Чистыми за месяц</div><div class="metric" id="monthNet">0 ₽</div></div>
+ <div class="card"><div class="metric-label">Маржа за месяц</div><div class="metric" id="monthMargin">0 ₽</div></div>
+ <div class="card"><div class="metric-label">Заказов за месяц</div><div class="metric" id="monthOrders">0</div></div>
+ <div class="card"><div class="metric-label">Расходы за месяц</div><div class="metric" id="monthExpenses">0 ₽</div></div>
+ <div class="card"><div class="metric-label">Часов на сменах</div><div class="metric" id="monthHours">0 ч</div></div>
+</section>
+<section class="panel">
+ <h2>🎯 Цель Яндекс Про</h2>
+ <form id="goalForm">
+  <div class="field"><label for="goalOrders">Цель по заказам</label><input id="goalOrders" type="number" min="1" step="1" placeholder="Например, 159" required></div>
+  <div class="field"><label for="goalStart">Дата начала цели</label><input id="goalStart" type="date" required></div>
+  <div class="field"><label for="goalEnd">Дата окончания цели</label><input id="goalEnd" type="date" required></div>
+ </form>
+ <div class="actions"><button class="primary" id="saveGoalBtn" type="button">Сохранить цель</button></div>
+ <div style="margin-top:15px;background:#e2e8f0;border-radius:999px;height:10px;overflow:hidden"><div id="goalBar" style="height:100%;width:0%;background:#2563eb;border-radius:999px"></div></div>
+ <div class="cards" style="margin-top:12px;margin-bottom:0">
+  <div class="card"><div class="metric-label">Выполнено заказов</div><div class="metric" id="goalDone">0</div><div class="field" style="margin-top:8px"><label for="goalDoneEdit">Изменить вручную</label><input id="goalDoneEdit" type="number" min="0" step="1" placeholder="Количество"></div><button type="button" class="secondary" id="saveGoalDoneBtn" style="margin-top:8px;width:100%">Сохранить</button></div>
+  <div class="card"><div class="metric-label">Осталось заказов</div><div class="metric" id="goalLeft">0</div></div>
+  <div class="card"><div class="metric-label">Осталось дней</div><div class="metric" id="goalDays">0</div></div>
+  <div class="card"><div class="metric-label">Выполнение цели</div><div class="metric" id="goalPercent">0%</div></div>
+ </div>
+ <small id="goalHint">Введи цель и период из Яндекс Про. Заказы будут суммироваться из сохранённых смен в эти даты.</small>
+</section>
+<section class="panel">
+ <h2>Данные водителя</h2>
+ <form id="driverForm" style="margin-bottom:16px">
+  <div class="field"><label for="driverFirst">Имя</label><input id="driverFirst" type="text" placeholder="Имя"></div>
+  <div class="field"><label for="driverLast">Фамилия</label><input id="driverLast" type="text" placeholder="Фамилия"></div>
+ </form>
+ <section id="liveShiftPanel" style="border:1px solid #bfdbfe;background:#eff6ff;border-radius:14px;padding:13px;margin-bottom:16px">
+  <div style="font-weight:750;margin-bottom:5px" id="liveShiftStatus">Смена не начата</div>
+  <div id="liveShiftElapsed" style="font-size:13px;color:#475569;margin-bottom:10px">Нажми «Выйти на смену» — дата и время запишутся автоматически.</div>
+  <div class="actions" style="margin-top:0">
+   <button class="primary" id="startShiftBtn" type="button">▶ Выйти на смену</button>
+   <button class="danger" id="finishShiftBtn" type="button" style="display:none">■ Закончить смену</button>
+  </div>
+ </section>
+ <h2 id="formTitle">Добавить смену</h2>
+ <form id="shiftForm">
+  <div class="field"><label for="date">Дата начала смены</label><input id="date" type="date" required></div>
+  <div class="field"><label for="endDate">Дата окончания смены</label><input id="endDate" type="date"></div>
+  <div class="field"><label for="startTime">Начало смены</label><input id="startTime" type="time" value="08:00"></div>
+  <div class="field"><label for="finishTime">Окончание смены</label><input id="finishTime" type="time" value="20:00"></div>
+  <div class="field"><label for="orders">Количество заказов</label><input id="orders" type="number" min="0" step="1" placeholder="0"></div>
+  <div class="field"><label for="margin">Маржа, ₽</label><input id="margin" type="number" min="0" step="0.01" placeholder="0"></div>
+  <div class="field"><label for="expenses">Расходы, ₽</label><input id="expenses" type="number" min="0" step="0.01" placeholder="0"></div>
+  <div class="field"><label for="extra">Доп. заказы, ₽</label><input id="extra" type="number" min="0" step="0.01" placeholder="0"></div>
+  <div class="field full"><label for="note">Примечание</label><input id="note" type="text" placeholder="Бензин, бонусы, пробег и т. п."></div>
+ </form>
+ <div class="actions"><button class="primary" id="saveBtn" type="button">Сохранить смену</button><button class="secondary" id="resetBtn" type="button">Очистить форму</button></div>
+ <small>Чистый заработок считается так: маржа + дополнительные заказы − расходы. Если в твоей «марже» уже учтены доп. заказы, не вноси их повторно.</small>
+</section>
+<section class="panel">
+ <div class="history-head"><h2 style="margin:0">История смен</h2><div class="field" style="min-width:145px"><label for="filterMonth">Показать месяц</label><input id="filterMonth" type="month"></div></div>
+ <div id="history"></div>
+ <div class="actions"><button class="secondary" id="exportBtn" type="button">Экспорт CSV</button><button class="secondary" id="backupBtn" type="button">Скачать резервную копию</button><button class="danger" id="clearBtn" type="button">Удалить все записи</button></div>
+ <small>Записи хранятся в памяти браузера этого устройства. Не очищай данные браузера, если не сделал резервную копию.</small>
+</section>
+<script>
+(function(){
+const $=id=>document.getElementById(id);
+const fmt=n=>new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(n||0)+' ₽';
+const today=new Date();
+const localDate=d=>{const y=d.getFullYear(),m=String(d.getMonth()+1).padStart(2,'0'),day=String(d.getDate()).padStart(2,'0');return `${y}-${m}-${day}`};
+let shifts=[],editingId=null;
+try{shifts=JSON.parse(localStorage.getItem('taxiShiftsV1')||'[]');if(!Array.isArray(shifts))shifts=[]}catch(e){shifts=[]}
+try{const driver=JSON.parse(localStorage.getItem('taxiDriverV1')||'{}');$('driverFirst').value=driver.first||'';$('driverLast').value=driver.last||''}catch(e){}
+const saveDriver=()=>{try{localStorage.setItem('taxiDriverV1',JSON.stringify({first:$('driverFirst').value.trim(),last:$('driverLast').value.trim()}))}catch(e){}};
+$('driverFirst').addEventListener('change',saveDriver);$('driverLast').addEventListener('change',saveDriver);
+$('date').value=localDate(today);$('filterMonth').value=localDate(today).slice(0,7);
+const saveStore=()=>{try{localStorage.setItem('taxiShiftsV1',JSON.stringify(shifts))}catch(e){alert('Не удалось сохранить данные браузера. Скачай резервную копию.')}};
+let goal={target:159,start:localDate(today),end:localDate(new Date(today.getTime()+13*86400000)),manualDone:null};
+try{const storedGoal=JSON.parse(localStorage.getItem('taxiGoalV1')||'null');if(storedGoal)goal={...goal,...storedGoal}}catch(e){}
+$('goalOrders').value=goal.target;$('goalStart').value=goal.start;$('goalEnd').value=goal.end;
+const saveGoal=()=>{const target=Math.max(1,Number($('goalOrders').value)||1),start=$('goalStart').value,end=$('goalEnd').value;if(!start||!end){alert('Укажи даты начала и окончания цели.');return}if(end<start){alert('Дата окончания цели не может быть раньше даты начала.');return}goal={target,start,end};try{localStorage.setItem('taxiGoalV1',JSON.stringify(goal))}catch(e){}render();};
+$('saveGoalBtn').onclick=saveGoal;
+$('goalDoneEdit').value=goal.manualDone===null||goal.manualDone===undefined?'':goal.manualDone;
+$('saveGoalDoneBtn').onclick=()=>{const raw=$('goalDoneEdit').value.trim();if(raw===''){goal.manualDone=null;}else{const n=Number(raw);if(!Number.isInteger(n)||n<0){alert('Введи целое число заказов — 0 или больше.');return}goal.manualDone=n;}try{localStorage.setItem('taxiGoalV1',JSON.stringify(goal))}catch(e){}render();};
+['goalOrders','goalStart','goalEnd'].forEach(id=>$(id).addEventListener('change',()=>{if($('goalOrders').value&&$('goalStart').value&&$('goalEnd').value)saveGoal()}));
+let activeShift=null;
+try{activeShift=JSON.parse(localStorage.getItem('taxiActiveShiftV1')||'null')}catch(e){activeShift=null}
+const saveActive=()=>{try{if(activeShift)localStorage.setItem('taxiActiveShiftV1',JSON.stringify(activeShift));else localStorage.removeItem('taxiActiveShiftV1')}catch(e){}};
+function isoNow(){return new Date().toISOString()}
+function localParts(iso){const d=new Date(iso);return {date:localDate(d),time:String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}}
+function renderActive(){
+ const started=!!activeShift;
+ $('startShiftBtn').style.display=started?'none':'block';
+ $('finishShiftBtn').style.display=started?'block':'none';
+ $('liveShiftStatus').textContent=started?'Смена идёт':'Смена не начата';
+ if(started){
+  const a=new Date(activeShift.startedAt), now=new Date();
+  const mins=Math.max(0,Math.floor((now-a)/60000));
+  $('liveShiftElapsed').textContent='Начало: '+localParts(activeShift.startedAt).date.split('-').reverse().join('.')+' в '+localParts(activeShift.startedAt).time+' · Прошло: '+Math.floor(mins/60)+' ч '+(mins%60)+' мин';
+ }else $('liveShiftElapsed').textContent='Нажми «Выйти на смену» — дата и время запишутся автоматически.';
+}
+$('startShiftBtn').onclick=()=>{
+ if(activeShift){alert('Смена уже начата.');return}
+ activeShift={startedAt:isoNow()};saveActive();
+ const start=localParts(activeShift.startedAt);
+ $('date').value=start.date;$('startTime').value=start.time;$('endDate').value='';$('finishTime').value='';
+ renderActive();
+};
+$('finishShiftBtn').onclick=()=>{
+ if(!activeShift)return;
+ const start=localParts(activeShift.startedAt),end=localParts(isoNow());
+ $('date').value=start.date;$('startTime').value=start.time;$('endDate').value=end.date;$('finishTime').value=end.time;
+ const elapsed=(new Date(isoNow())-new Date(activeShift.startedAt))/3600000;
+ activeShift=null;saveActive();renderActive();
+ $('formTitle').textContent='Завершить смену — внеси итоговые данные';
+ $('saveBtn').textContent='Сохранить завершённую смену';
+ $('orders').focus();
+ alert('Время начала и окончания заполнено автоматически. Внеси количество заказов, маржу и расходы, затем нажми «Сохранить завершённую смену».');
+};
+const num=id=>Math.max(0,Number($(id).value)||0);
+const net=s=>(Number(s.margin)||0)+(Number(s.extra)||0)-(Number(s.expenses)||0);
+function hours(s){
+ if(!s.startTime||!s.finishTime)return 0;
+ const start=new Date((s.date||localDate(today))+'T'+s.startTime+':00');
+ const finishDate=s.endDate||s.date||localDate(today);
+ let finish=new Date(finishDate+'T'+s.finishTime+':00');
+ if(finish<=start && (!s.endDate||s.endDate===s.date))finish.setDate(finish.getDate()+1);
+ return Math.max(0,(finish-start)/3600000);
+}
+function resetForm(){editingId=null;$('shiftForm').reset();$('date').value=localDate(today);$('startTime').value='08:00';$('finishTime').value='20:00';$('formTitle').textContent='Добавить смену';$('saveBtn').textContent='Сохранить смену'}
+function render(){
+ const month=$('filterMonth').value;
+ const all=shifts.filter(s=>!month||s.date.startsWith(month));
+ $('monthNet').textContent=fmt(all.reduce((a,s)=>a+net(s),0));
+ $('monthMargin').textContent=fmt(all.reduce((a,s)=>a+(Number(s.margin)||0),0));
+ $('monthOrders').textContent=all.reduce((a,s)=>a+(Number(s.orders)||0),0);
+ $('monthExpenses').textContent=fmt(all.reduce((a,s)=>a+(Number(s.expenses)||0),0));
+ $('monthHours').textContent=all.reduce((a,s)=>a+hours(s),0).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч';
+ const goalShifts=shifts.filter(s=>s.date>=goal.start&&s.date<=goal.end);
+ const shiftGoalDone=goalShifts.reduce((a,s)=>a+(Number(s.orders)||0),0);
+ const goalDone=goal.manualDone===null||goal.manualDone===undefined?shiftGoalDone:Math.max(0,Number(goal.manualDone)||0);
+ if(document.activeElement!==$('goalDoneEdit'))$('goalDoneEdit').value=goal.manualDone===null||goal.manualDone===undefined?'':goal.manualDone;
+ const goalLeft=Math.max(0,(Number(goal.target)||0)-goalDone);
+ const pct=Number(goal.target)>0?Math.min(100,Math.round(goalDone/Number(goal.target)*100)):0;
+ const todayStr=localDate(new Date());
+ const daysLeft= todayStr>goal.end?0:Math.max(0,Math.ceil((new Date(goal.end+'T00:00:00')-new Date((todayStr<goal.start?goal.start:todayStr)+'T00:00:00'))/86400000)+1);
+ $('goalDone').textContent=goalDone;
+ $('goalLeft').textContent=goalLeft;
+ $('goalDays').textContent=daysLeft;
+ $('goalPercent').textContent=pct+'%';
+ $('goalBar').style.width=pct+'%';
+ $('goalHint').textContent='Период: '+goal.start.split('-').reverse().join('.')+' — '+goal.end.split('-').reverse().join('.')+'. '+(goal.manualDone!==null&&goal.manualDone!==undefined?'Используется введённое вручную количество заказов. ':'Заказы считаются по сохранённым сменам. ')+(goalLeft===0?'Цель выполнена!':('Нужно в среднем '+(daysLeft?Math.ceil(goalLeft/daysLeft):goalLeft)+' заказов в день, чтобы выполнить цель вовремя.'));
+ const sorted=[...all].sort((a,b)=>b.date.localeCompare(a.date)||String(b.id).localeCompare(String(a.id)));
+ $('history').innerHTML='';
+ if(!sorted.length){$('history').innerHTML='<div class="empty">За этот месяц смен пока нет. Добавь первую смену выше.</div>';return}
+ sorted.forEach(s=>{
+  const div=document.createElement('div');div.className='entry';
+  const top=document.createElement('div');top.className='entry-top';
+  const left=document.createElement('div');const dt=document.createElement('div');dt.className='entry-date';const startLabel=s.startTime||'--:--',finishLabel=s.finishTime||'--:--';
+  dt.textContent=s.date.split('-').reverse().join('.')+(s.endDate&&s.endDate!==s.date?' — '+s.endDate.split('-').reverse().join('.'):'')+' · '+startLabel+'–'+finishLabel+' ('+hours(s).toLocaleString('ru-RU',{maximumFractionDigits:2})+' ч)';left.appendChild(dt);
+  const netEl=document.createElement('div');netEl.className='entry-net';netEl.textContent=fmt(net(s));top.append(left,netEl);div.appendChild(top);
+  const detail=document.createElement('div');detail.className='entry-detail';detail.textContent=`Заказов: ${s.orders||0} · Маржа: ${fmt(s.margin)} · Расходы: ${fmt(s.expenses)} · Доп. заказы: ${fmt(s.extra)}${s.note?' · '+s.note:''}`;div.appendChild(detail);
+  const edit=document.createElement('button');edit.className='secondary';edit.textContent='Изменить смену';edit.onclick=()=>editShift(s.id);
+  const quick=document.createElement('button');quick.className='secondary';quick.textContent='Изменить количество заказов';quick.style.marginLeft='6px';quick.onclick=()=>{
+   const value=prompt('Укажи новое общее количество заказов за эту смену:',String(Number(s.orders)||0));
+   if(value===null)return;
+   const trimmed=value.trim();
+   if(trimmed===''||!/^\\d+$/.test(trimmed)){alert('Введи целое число заказов, не меньше нуля.');return}
+   s.orders=Number(trimmed);saveStore();render();
+  };
+  const del=document.createElement('button');del.className='danger';del.textContent='Удалить';del.style.marginLeft='6px';del.onclick=()=>{if(confirm('Удалить эту смену?')){shifts=shifts.filter(x=>x.id!==s.id);saveStore();render();if(editingId===s.id)resetForm()}};
+  div.append(edit,quick,del);$('history').appendChild(div);
+ });
+}
+function editShift(id){const s=shifts.find(x=>x.id===id);if(!s)return;editingId=id;['date','endDate','startTime','finishTime','orders','margin','expenses','extra','note'].forEach(k=>$(k).value=s[k]??'');$('formTitle').textContent='Изменить смену';$('saveBtn').textContent='Сохранить изменения';window.scrollTo({top:0,behavior:'smooth'})}
+$('saveBtn').onclick=()=>{
+ const date=$('date').value;if(!date){alert('Укажи дату смены.');return}
+ const endDate=$('endDate').value;
+ if(endDate && endDate < date){alert('Дата окончания не может быть раньше даты начала.');return}
+ const s={id:editingId||String(Date.now())+Math.random().toString(16).slice(2),date,endDate,startTime:$('startTime').value,finishTime:$('finishTime').value,orders:num('orders'),margin:num('margin'),expenses:num('expenses'),extra:num('extra'),note:$('note').value.trim()};
+ if(editingId)shifts=shifts.map(x=>x.id===editingId?s:x);else shifts.push(s);
+ saveStore();$('filterMonth').value=date.slice(0,7);resetForm();render();
+};
+$('resetBtn').onclick=resetForm;$('filterMonth').onchange=render;
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)renderActive()});
+window.addEventListener('focus',renderActive);
+function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000)}
+$('exportBtn').onclick=()=>{const driverName=[$('driverFirst').value.trim(),$('driverLast').value.trim()].filter(Boolean).join(' ');
+const rows=[['Имя водителя','Фамилия водителя','Дата начала','Дата окончания','Начало смены','Окончание смены','Часы на смене','Количество заказов','Маржа, ₽','Расходы, ₽','Доп. заказы, ₽','Чистый заработок, ₽','Примечание'],...shifts.map(s=>[$('driverFirst').value.trim(),$('driverLast').value.trim(),s.date,s.endDate||s.date,s.startTime,s.finishTime,hours(s),s.orders,s.margin,s.expenses,s.extra,net(s),s.note])];const csv='\ufeff'+rows.map(r=>r.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');download('zarabotok_v_taxi.csv',csv,'text/csv;charset=utf-8;')};
+$('backupBtn').onclick=()=>download('taxi-backup.json',JSON.stringify({driver:{first:$('driverFirst').value.trim(),last:$('driverLast').value.trim()},goal,shifts},null,2),'application/json');
+$('clearBtn').onclick=()=>{if(confirm('Точно удалить ВСЕ записи? Сначала скачай резервную копию, если они нужны.')){shifts=[];saveStore();resetForm();render()}};
+render();renderActive();
+})();
+</script>
+</body></html>
